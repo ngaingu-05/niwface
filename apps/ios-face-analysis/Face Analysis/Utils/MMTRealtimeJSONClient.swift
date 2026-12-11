@@ -85,6 +85,11 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
 
     /// Reads the managed object on its Core Data queue, then stores an immutable JSON-safe copy.
     func enqueue(recording: NSManagedObject) {
+        enqueue(recording: recording, frameTimestamp: nil, imageB64: nil)
+    }
+
+    /// Queues optional synchronized camera metadata without changing legacy records.
+    func enqueue(recording: NSManagedObject, frameTimestamp: TimeInterval?, imageB64: String?) {
         let context = recording.managedObjectContext
         let copy = { [weak self] in
             guard let strongSelf = self else { return }

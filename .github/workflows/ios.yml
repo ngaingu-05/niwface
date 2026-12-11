@@ -14,10 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project "Face Analysis.xcodeproj" -scheme "Nerve-ous"
+        run: xcodebuild -resolvePackageDependencies -project "apps/ios-face-analysis/Face Analysis.xcodeproj" -scheme "Nerve-ous"
       - name: Build unsigned iOS app
         run: |
-          xcodebuild -project "Face Analysis.xcodeproj" -scheme "Nerve-ous" \
+          xcodebuild -project "apps/ios-face-analysis/Face Analysis.xcodeproj" -scheme "Nerve-ous" \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package unsigned IPA
