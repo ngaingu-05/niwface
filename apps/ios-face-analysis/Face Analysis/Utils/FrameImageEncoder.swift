@@ -67,7 +67,7 @@ final class FrameImageEncoder {
                 completion(nil)
                 return
             }
-            CGImageDestinationAddImage(cgImage, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
+            CGImageDestinationAddImage(destination, cgImage, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
             guard CGImageDestinationFinalize(destination) else {
                 completion(nil)
                 return

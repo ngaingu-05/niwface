@@ -23,6 +23,9 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
     
     override func viewDidLoad() {
         super.viewDidLoad()
+        exportDataButton.addTarget(self, action: #selector(exportData), for: .touchUpInside)
+        deleteDataButton.addTarget(self, action: #selector(confirmAndDeleteData), for: .touchUpInside)
+        doneButton.addTarget(self, action: #selector(dismissSelf), for: .touchUpInside)
         
         if #available(iOS 15.0, *) {
             if let presentationController = presentationController as? UISheetPresentationController {
@@ -104,7 +107,6 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
         button.setTitle("Export Data", for: .normal)
         button.setTitleColor(UIColor.systemBlue, for: .normal)
         button.setImage(UIImage(systemName: "square.and.arrow.down"), for: .normal)
-        button.addTarget(self, action: #selector(exportData), for: .touchUpInside)
         button.layer.borderColor = UIColor.systemBlue.cgColor
         button.layer.borderWidth = 1
         button.layer.cornerRadius = 10
@@ -123,7 +125,6 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
         button.tintColor = UIColor.white
         button.backgroundColor = UIColor.red
         button.setImage(UIImage(systemName: "trash.fill"), for: .normal)
-        button.addTarget(self, action: #selector(confirmAndDeleteData), for: .touchUpInside)
         button.layer.cornerRadius = 10
         button.titleLabel?.textAlignment = .left
         button.contentHorizontalAlignment = .left
@@ -137,7 +138,6 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.setTitle("Done", for: .normal)
         button.setTitleColor(UIColor.systemBlue, for: .normal)
-        button.addTarget(self, action: #selector(dismissSelf), for: .touchUpInside)
         button.titleLabel?.textAlignment = .right
         return button
     }()

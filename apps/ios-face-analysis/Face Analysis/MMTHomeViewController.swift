@@ -41,6 +41,7 @@ class MMTHomeViewController: UIViewController, UIPickerViewDelegate, UIPickerVie
         subjectTextField.delegate = self
         recordingPickerView.delegate = self
         recordingPickerView.dataSource = self
+        startButton.addTarget(self, action: #selector(showTestView), for: .touchUpInside)
     
         view.addSubview(subjectLabel)
         view.addSubview(subjectTextField)
@@ -143,7 +144,6 @@ class MMTHomeViewController: UIViewController, UIPickerViewDelegate, UIPickerVie
         let button = MMTButton()
         button.translatesAutoresizingMaskIntoConstraints = false
         button.titleText = "Start recording"
-        button.addTarget(self, action: #selector(showTestView), for: .touchUpInside)
         button.titleLabel?.font = .boldSystemFont(ofSize: 20)
         return button
     }()
