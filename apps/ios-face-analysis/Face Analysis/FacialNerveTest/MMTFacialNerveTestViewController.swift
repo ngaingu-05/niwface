@@ -11,9 +11,76 @@ import UIKit
 import CoreData
 import ARVideoKit
 import Photos
+import CoreImage
+import ImageIO
+import Metal
 
 // swiftlint:disable file_length type_body_length
 class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, RenderARDelegate, RecordARDelegate {
+    // The Xcode target has explicit source membership and this task forbids editing
+    // project.pbxproj, so keep the encoder implementation in this target source file.
+    private final class FrameImageEncoder {
+        private let queue = DispatchQueue(label: "com.niwface.frame-image-encoder", qos: .userInitiated)
+        private let context: CIContext = {
+            if let device = MTLCreateSystemDefaultDevice() {
+                return CIContext(mtlDevice: device)
+            }
+            return CIContext(options: [.useSoftwareRenderer: false])
+        }()
+        private let lock = NSLock()
+        private var isEncoding = false
+
+        @discardableResult
+        func encode(pixelBuffer: CVPixelBuffer, completion: @escaping (String?) -> Void) -> Bool {
+            lock.lock()
+            guard !isEncoding else {
+                lock.unlock()
+                return false
+            }
+            isEncoding = true
+            lock.unlock()
+
+            queue.async { [context, lock] in
+                defer {
+                    lock.lock()
+                    self.isEncoding = false
+                    lock.unlock()
+                }
+
+                let image = CIImage(cvPixelBuffer: pixelBuffer).oriented(forExifOrientation: 6)
+                let extent = image.extent
+                let side = min(extent.width, extent.height)
+                guard side > 0 else {
+                    completion(nil)
+                    return
+                }
+                let crop = CGRect(x: extent.midX - side / 2, y: extent.midY - side / 2,
+                                  width: side, height: side)
+                let square = image
+                    .cropped(to: crop)
+                    .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+                    .transformed(by: CGAffineTransform(scaleX: 224 / side, y: 224 / side))
+                guard let cgImage = context.createCGImage(square, from: CGRect(x: 0, y: 0, width: 224, height: 224)) else {
+                    completion(nil)
+                    return
+                }
+
+                let jpegData = NSMutableData()
+                guard let destination = CGImageDestinationCreateWithData(jpegData, "public.jpeg" as CFString, 1, nil) else {
+                    completion(nil)
+                    return
+                }
+                CGImageDestinationAddImage(cgImage, [kCGImageDestinationLossyCompressionQuality: 0.75] as CFDictionary)
+                guard CGImageDestinationFinalize(destination) else {
+                    completion(nil)
+                    return
+                }
+                completion((jpegData as Data).base64EncodedString())
+            }
+            return true
+        }
+    }
+
     // MARK: Properties
     
     /// UI that is hidden during snapshot
@@ -44,6 +111,26 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
     private let recordingQueue = DispatchQueue(label: "recordingThread", attributes: .concurrent)
     private var recordings = [DataRecording]()
     private var currentFacialExpression = MMTFacialExpression.smile
+    private let frameImageEncoder = FrameImageEncoder()
+    private let stream2DStateLock = NSLock()
+    private var stream2DEnabled = false
+    private var stream2DGeneration = 0
+    private var latestEncodedFrame: (timestamp: TimeInterval, imageB64: String)?
+
+    private lazy var stream2DToggleButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.setTitle("2D RGB: OFF", for: .normal)
+        button.setTitleColor(.white, for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        button.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        button.layer.cornerRadius = 8
+        button.contentEdgeInsets = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        button.accessibilityLabel = "Stream 2D RGB frames"
+        button.accessibilityValue = "Off"
+        button.addTarget(self, action: #selector(toggle2DRGBStreaming), for: .touchUpInside)
+        return button
+    }()
     
     // MARK: View Controller Life Cycle
     
@@ -59,6 +146,7 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
         view.addSubview(sceneView)
         view.addSubview(recordingButton)
         view.addSubview(cancelButton)
+        view.addSubview(stream2DToggleButton)
         
         
         let guide = self.view.safeAreaLayoutGuide
@@ -76,12 +164,15 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
             cancelButton.widthAnchor.constraint(equalToConstant: 35),
             cancelButton.heightAnchor.constraint(equalToConstant: 35),
             cancelButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 10),
-            cancelButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20)
+            cancelButton.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -20),
+            stream2DToggleButton.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: 20),
+            stream2DToggleButton.topAnchor.constraint(equalTo: guide.topAnchor, constant: 10)
         ]
         NSLayoutConstraint.activate(constraints)
         
         uiExcludedInSnapshot.append(recordingButton)
         uiExcludedInSnapshot.append(cancelButton)
+        uiExcludedInSnapshot.append(stream2DToggleButton)
         
         // Initialize ARVideoKit recorder
         
@@ -109,6 +200,46 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
         // Configure RecordAR to store media files in local app directory
         recorder?.deleteCacheWhenExported = false
         
+    }
+
+    @objc private func toggle2DRGBStreaming() {
+        stream2DStateLock.lock()
+        stream2DEnabled.toggle()
+        stream2DGeneration += 1
+        let enabled = stream2DEnabled
+        if !enabled {
+            latestEncodedFrame = nil
+        }
+        stream2DStateLock.unlock()
+
+        stream2DToggleButton.setTitle("2D RGB: \(enabled ? "ON" : "OFF")", for: .normal)
+        stream2DToggleButton.accessibilityValue = enabled ? "On" : "Off"
+    }
+
+    func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        stream2DStateLock.lock()
+        let enabled = stream2DEnabled
+        let generation = stream2DGeneration
+        stream2DStateLock.unlock()
+        guard enabled else { return }
+
+        let pixelBuffer = frame.capturedImage
+        let timestamp = frame.timestamp
+        frameImageEncoder.encode(pixelBuffer: pixelBuffer) { [weak self] imageB64 in
+            guard let self, let imageB64 else { return }
+            self.stream2DStateLock.lock()
+            if self.stream2DEnabled && self.stream2DGeneration == generation {
+                self.latestEncodedFrame = (timestamp, imageB64)
+            }
+            self.stream2DStateLock.unlock()
+        }
+    }
+
+    private func encodedFrameForPayload() -> (timestamp: TimeInterval, imageB64: String)? {
+        stream2DStateLock.lock()
+        defer { stream2DStateLock.unlock() }
+        guard stream2DEnabled else { return nil }
+        return latestEncodedFrame
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -464,7 +595,12 @@ extension MMTFacialNerveTestViewController: ARSCNViewDelegate {
             
             self.recordings.append(newRecording)
             CoreData.stack.saveContext()
-            MMTRealtimeJSONClient.shared.enqueue(recording: newRecording)
+            let encodedFrame = encodedFrameForPayload()
+            MMTRealtimeJSONClient.shared.enqueue(
+                recording: newRecording,
+                frameTimestamp: encodedFrame?.timestamp,
+                imageB64: encodedFrame?.imageB64
+            )
         } else {
             print("***")
             contentNode.isHidden = false

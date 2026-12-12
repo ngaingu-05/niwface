@@ -113,7 +113,14 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
                     values[key] = String(describing: value)
                 }
             }
-            strongSelf.enqueue(values)
+            var payload = values
+            if let frameTimestamp {
+                payload["frame_timestamp"] = frameTimestamp
+            }
+            if let imageB64 {
+                payload["image_b64"] = imageB64
+            }
+            strongSelf.enqueue(payload)
         }
 
         if let context {
