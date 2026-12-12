@@ -40,25 +40,32 @@ class CoreData: NSObject {
             }
         }
     }
+
+    func saveContextAsynchronously() {
+        let context = persistentContainer.viewContext
+        context.perform {
+            guard context.hasChanges else { return }
+            do {
+                try context.save()
+            } catch {
+                print("Unable to save Core Data context: \(error.localizedDescription)")
+            }
+        }
+    }
     
     // MARK: Retrieve data
-    func getRecordingsFromStorage(predicate: NSPredicate?, completion: @escaping ([DataRecording]) -> Void) {
-        var results : [DataRecording] = []
+    func getRecordingsFromStorage(predicate: NSPredicate?, completion: @escaping (Result<[DataRecording], Error>) -> Void) {
         let request = NSFetchRequest<DataRecording>(entityName: "DataRecording")
-        if let predicate = predicate {
-            request.predicate = predicate
-        }
-        
+        request.predicate = predicate
+
         let context = persistentContainer.viewContext
-        
         context.perform {
             do {
-                results = try context.fetch(request)
-            } catch _ {
-                print("Error fetching results")
+                completion(.success(try context.fetch(request)))
+            } catch {
+                print("Error fetching results: \(error.localizedDescription)")
+                completion(.failure(error))
             }
-            
-            completion(results)
         }
     }
 }

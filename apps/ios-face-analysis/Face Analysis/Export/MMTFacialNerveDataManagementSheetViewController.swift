@@ -143,17 +143,18 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
     }()
     
     @objc func exportData() {
-        // TODO: Export all data
-        ExportManager.shared.exportRecordings { success in
-            // Reset the session ID.
-            let optionSheet = UIAlertController(title: "Data successfully exported", message: "", preferredStyle: .alert)
-            
-            let info = UIAlertAction(title: "Okay!", style: .default, handler: { _ in
-                // Go back to initial screen
-                self.dismiss(animated: true, completion: nil)
-            })
+        ExportManager.shared.exportRecordings { [weak self] success in
+            guard let self = self else { return }
+            let title = success ? "Data successfully exported" : "Export failed"
+            let message = success ? "" : "The recordings could not be written to the Documents directory."
+            let optionSheet = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            let info = UIAlertAction(title: "Okay!", style: .default) { [weak self] _ in
+                if success {
+                    self?.dismiss(animated: true)
+                }
+            }
             optionSheet.addAction(info)
-            self.present(optionSheet, animated: true, completion: nil)
+            self.present(optionSheet, animated: true)
         }
     }
     
@@ -191,7 +192,14 @@ class MMTFacialNerveDataManagementSheetViewController: UIViewController {
         let deleteRequest = NSBatchDeleteRequest(fetchRequest: request)
         
         do {
-            try context.execute(deleteRequest)
+            deleteRequest.resultType = .resultTypeObjectIDs
+            let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
+            if let objectIDs = result?.result as? [NSManagedObjectID], !objectIDs.isEmpty {
+                NSManagedObjectContext.mergeChanges(
+                    fromRemoteContextSave: [NSDeletedObjectsKey: objectIDs],
+                    into: [context]
+                )
+            }
             let alert = UIAlertController(title: "Delete Successful", message: nil, preferredStyle: UIAlertController.Style.alert)
             alert.addAction(UIAlertAction(title: "OK", style: UIAlertAction.Style.default, handler: nil))
             self.present(alert, animated: true, completion: nil)

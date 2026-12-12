@@ -70,17 +70,17 @@ enum MMTFacialExpression {
         
         switch self {
         case .smile:
-            return bsl[.mouthSmileLeft]?.doubleValue ?? 0.0 >= highTreshold || bsl[.mouthSmileRight]?.doubleValue ?? 0.0 >= highTreshold
+            return bsl[.eyeSquintLeft]?.doubleValue ?? 0.0 >= highTreshold
+                || bsl[.eyeSquintRight]?.doubleValue ?? 0.0 >= highTreshold
         case .closedEyes:
-            return bsl[.eyeBlinkLeft]?.doubleValue ?? 0.0 >= highTreshold || bsl[.eyeBlinkRight]?.doubleValue ?? 0.0 >= highTreshold
-        case .puffedCheeks:
-            return bsl[.cheekPuff]?.doubleValue ?? 0.0 >= highTreshold
+            return bsl[.eyeBlinkLeft]?.doubleValue ?? 0.0 >= highTreshold
+                || bsl[.eyeBlinkRight]?.doubleValue ?? 0.0 >= highTreshold
+        case .puffedCheeks, .pursedLips:
+            return false
         case .raisedEyebrows:
             return bsl[.browOuterUpLeft]?.doubleValue ?? 0.0 >= lowThreshold
-            || bsl[.browOuterUpRight]?.doubleValue ?? 0.0 >= lowThreshold
-            || bsl[.browInnerUp]?.doubleValue ?? 0.0 >= lowThreshold
-        case .pursedLips:
-            return bsl[.mouthPucker]?.doubleValue ?? 0.0 >= highTreshold
+                || bsl[.browOuterUpRight]?.doubleValue ?? 0.0 >= lowThreshold
+                || bsl[.browInnerUp]?.doubleValue ?? 0.0 >= lowThreshold
         }
     }
 }

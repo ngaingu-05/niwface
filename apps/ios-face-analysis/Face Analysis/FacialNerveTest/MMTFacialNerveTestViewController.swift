@@ -15,6 +15,7 @@ import Photos
 import CoreImage
 import ImageIO
 import Metal
+import simd
 
 // swiftlint:disable file_length type_body_length
 class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, RenderARDelegate, RecordARDelegate {
@@ -227,7 +228,7 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
         let pixelBuffer = frame.capturedImage
         let timestamp = frame.timestamp
         frameImageEncoder.encode(pixelBuffer: pixelBuffer) { [weak self] imageB64 in
-            guard let self, let imageB64 else { return }
+            guard let self = self, let imageB64 = imageB64 else { return }
             self.stream2DStateLock.lock()
             if self.stream2DEnabled && self.stream2DGeneration == generation {
                 self.latestEncodedFrame = (timestamp, imageB64)
@@ -241,6 +242,18 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
         defer { stream2DStateLock.unlock() }
         guard stream2DEnabled else { return nil }
         return latestEncodedFrame
+    }
+
+    private func blendShapeValue(
+        _ location: ARFaceAnchor.BlendShapeLocation,
+        in faceAnchor: ARFaceAnchor
+    ) -> Float {
+        faceAnchor.blendShapes[location]?.floatValue ?? 0
+    }
+
+    private func headRotation(for faceAnchor: ARFaceAnchor) -> (x: Float, y: Float, z: Float, w: Float) {
+        let quaternion = simd_quatf(faceAnchor.transform).vector
+        return (quaternion.x, quaternion.y, quaternion.z, quaternion.w)
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -315,14 +328,16 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
     // MARK: - Button action functions
     
     @objc private func startTimedRecording() {
+        guard let firstExpression = expressions.first else { return }
+
         // Hide the UI
         for element in uiExcludedInSnapshot {
             element?.isHidden = true
         }
-        
+
         // Capture data for 5 seconds
         timedRecordingRunning = true
-        currentFacialExpression = expressions[0]
+        currentFacialExpression = firstExpression
         
         //Record
         if recorder?.status == .readyToRecord {
@@ -377,12 +392,7 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
                     return
                 }
                 if UIApplication.shared.canOpenURL(settingsUrl) {
-                    if #available(iOS 10.0, *) {
-                        UIApplication.shared.open(settingsUrl, completionHandler: { (success) in
-                        })
-                    } else {
-                        UIApplication.shared.openURL(URL(string:UIApplication.openSettingsURLString)!)
-                    }
+                    UIApplication.shared.open(settingsUrl, completionHandler: nil)
                 }
             }
             errorView.addAction(UIAlertAction(title: "Later", style: UIAlertAction.Style.default, handler: {
@@ -534,58 +544,27 @@ extension MMTFacialNerveTestViewController: ARSCNViewDelegate {
             newRecording.subjectName = SessionManager.sharedManager.subjectID
             newRecording.timestamp = Date()
             newRecording.expression = choice //self.currentFacialExpression.getString()
-            newRecording.browDownLeft = faceAnchor.blendShapes[.browDownLeft] as! Float
-            newRecording.browDownRight = faceAnchor.blendShapes[.browDownRight] as! Float
-            newRecording.browInnerUp = faceAnchor.blendShapes[.browInnerUp] as! Float
-            newRecording.browOuterUpLeft = faceAnchor.blendShapes[.browOuterUpLeft] as! Float
-            newRecording.browOuterUpRight = faceAnchor.blendShapes[.browOuterUpRight] as! Float
-            newRecording.cheekPuff = faceAnchor.blendShapes[.cheekPuff] as! Float
-            newRecording.cheekSquintLeft = faceAnchor.blendShapes[.cheekSquintLeft] as! Float
-            newRecording.cheekSquintRight = faceAnchor.blendShapes[.cheekSquintRight] as! Float
-            newRecording.eyeBlinkLeft = faceAnchor.blendShapes[.eyeBlinkLeft] as! Float
-            newRecording.eyeBlinkRight = faceAnchor.blendShapes[.eyeBlinkRight] as! Float
-            newRecording.eyeLookDownLeft = faceAnchor.blendShapes[.eyeLookDownLeft] as! Float
-            newRecording.eyeLookDownRight = faceAnchor.blendShapes[.eyeLookDownRight] as! Float
-            newRecording.eyeLookInLeft = faceAnchor.blendShapes[.eyeLookInLeft] as! Float
-            newRecording.eyeLookInRight = faceAnchor.blendShapes[.eyeLookInRight] as! Float
-            newRecording.eyeLookOutLeft = faceAnchor.blendShapes[.eyeLookOutLeft] as! Float
-            newRecording.eyeLookOutRight = faceAnchor.blendShapes[.eyeLookOutRight] as! Float
-            newRecording.eyeLookUpLeft = faceAnchor.blendShapes[.eyeLookUpLeft] as! Float
-            newRecording.eyeLookUpRight = faceAnchor.blendShapes[.eyeLookUpRight] as! Float
-            newRecording.eyeSquintLeft = faceAnchor.blendShapes[.eyeSquintLeft] as! Float
-            newRecording.eyeSquintRight = faceAnchor.blendShapes[.eyeSquintRight] as! Float
-            newRecording.eyeWideLeft = faceAnchor.blendShapes[.eyeWideLeft] as! Float
-            newRecording.eyeWideRight = faceAnchor.blendShapes[.eyeWideRight] as! Float
-            newRecording.jawForward = faceAnchor.blendShapes[.jawForward] as! Float
-            newRecording.jawLeft = faceAnchor.blendShapes[.jawLeft] as! Float
-            newRecording.jawOpen = faceAnchor.blendShapes[.jawOpen] as! Float
-            newRecording.jawRight = faceAnchor.blendShapes[.jawRight] as! Float
-            newRecording.mouthClose = faceAnchor.blendShapes[.mouthClose] as! Float
-            newRecording.mouthDimpleLeft = faceAnchor.blendShapes[.mouthDimpleLeft] as! Float
-            newRecording.mouthDimpleRight = faceAnchor.blendShapes[.mouthDimpleRight] as! Float
-            newRecording.mouthFrownLeft = faceAnchor.blendShapes[.mouthFrownLeft] as! Float
-            newRecording.mouthFrownRight = faceAnchor.blendShapes[.mouthFrownRight] as! Float
-            newRecording.mouthFunnel = faceAnchor.blendShapes[.mouthFunnel] as! Float
-            newRecording.mouthLeft = faceAnchor.blendShapes[.mouthLeft] as! Float
-            newRecording.mouthLowerDownLeft = faceAnchor.blendShapes[.mouthLowerDownLeft] as! Float
-            newRecording.mouthLowerDownRight = faceAnchor.blendShapes[.mouthLowerDownRight] as! Float
-            newRecording.mouthPressLeft = faceAnchor.blendShapes[.mouthPressLeft] as! Float
-            newRecording.mouthPressRight = faceAnchor.blendShapes[.mouthPressRight] as! Float
-            newRecording.mouthPucker = faceAnchor.blendShapes[.mouthPucker] as! Float
-            newRecording.mouthRight = faceAnchor.blendShapes[.mouthRight] as! Float
-            newRecording.mouthRollLower = faceAnchor.blendShapes[.mouthRollLower] as! Float
-            newRecording.mouthRollUpper = faceAnchor.blendShapes[.mouthRollUpper] as! Float
-            newRecording.mouthShrugLower = faceAnchor.blendShapes[.mouthShrugLower] as! Float
-            newRecording.mouthShrugUpper = faceAnchor.blendShapes[.mouthShrugUpper] as! Float
-            newRecording.mouthSmileLeft = faceAnchor.blendShapes[.mouthSmileLeft] as! Float
-            newRecording.mouthSmileRight = faceAnchor.blendShapes[.mouthSmileRight] as! Float
-            newRecording.mouthStretchLeft = faceAnchor.blendShapes[.mouthStretchLeft] as! Float
-            newRecording.mouthStretchRight = faceAnchor.blendShapes[.mouthStretchRight] as! Float
-            newRecording.mouthUpperUpLeft = faceAnchor.blendShapes[.mouthUpperUpLeft] as! Float
-            newRecording.mouthUpperUpRight = faceAnchor.blendShapes[.mouthUpperUpRight] as! Float
-            newRecording.noseSneerLeft = faceAnchor.blendShapes[.noseSneerLeft] as! Float
-            newRecording.noseSneerRight = faceAnchor.blendShapes[.noseSneerRight] as! Float
-            newRecording.tongueOut = faceAnchor.blendShapes[.tongueOut] as! Float
+            newRecording.browDownLeft = blendShapeValue(.browDownLeft, in: faceAnchor)
+            newRecording.browDownRight = blendShapeValue(.browDownRight, in: faceAnchor)
+            newRecording.browInnerUp = blendShapeValue(.browInnerUp, in: faceAnchor)
+            newRecording.browOuterUpLeft = blendShapeValue(.browOuterUpLeft, in: faceAnchor)
+            newRecording.browOuterUpRight = blendShapeValue(.browOuterUpRight, in: faceAnchor)
+            newRecording.eyeBlinkLeft = blendShapeValue(.eyeBlinkLeft, in: faceAnchor)
+            newRecording.eyeBlinkRight = blendShapeValue(.eyeBlinkRight, in: faceAnchor)
+            newRecording.eyeLookDownLeft = blendShapeValue(.eyeLookDownLeft, in: faceAnchor)
+            newRecording.eyeLookDownRight = blendShapeValue(.eyeLookDownRight, in: faceAnchor)
+            newRecording.eyeLookInLeft = blendShapeValue(.eyeLookInLeft, in: faceAnchor)
+            newRecording.eyeLookInRight = blendShapeValue(.eyeLookInRight, in: faceAnchor)
+            newRecording.eyeLookOutLeft = blendShapeValue(.eyeLookOutLeft, in: faceAnchor)
+            newRecording.eyeLookOutRight = blendShapeValue(.eyeLookOutRight, in: faceAnchor)
+            newRecording.eyeLookUpLeft = blendShapeValue(.eyeLookUpLeft, in: faceAnchor)
+            newRecording.eyeLookUpRight = blendShapeValue(.eyeLookUpRight, in: faceAnchor)
+            newRecording.eyeSquintLeft = blendShapeValue(.eyeSquintLeft, in: faceAnchor)
+            newRecording.eyeSquintRight = blendShapeValue(.eyeSquintRight, in: faceAnchor)
+            newRecording.eyeWideLeft = blendShapeValue(.eyeWideLeft, in: faceAnchor)
+            newRecording.eyeWideRight = blendShapeValue(.eyeWideRight, in: faceAnchor)
+            newRecording.noseSneerLeft = blendShapeValue(.noseSneerLeft, in: faceAnchor)
+            newRecording.noseSneerRight = blendShapeValue(.noseSneerRight, in: faceAnchor)
             newRecording.anger = 0.0
             newRecording.contempt = 0.0
             newRecording.fear = 0.0
@@ -595,12 +574,14 @@ extension MMTFacialNerveTestViewController: ARSCNViewDelegate {
             newRecording.joy = 0.0
             
             self.recordings.append(newRecording)
-            CoreData.stack.saveContext()
+            CoreData.stack.saveContextAsynchronously()
             let encodedFrame = encodedFrameForPayload()
+            let headPose = headRotation(for: faceAnchor)
             MMTRealtimeJSONClient.shared.enqueue(
                 recording: newRecording,
                 frameTimestamp: encodedFrame?.timestamp,
-                imageB64: encodedFrame?.imageB64
+                imageB64: encodedFrame?.imageB64,
+                headRotation: headPose
             )
         } else {
             print("***")

@@ -140,8 +140,6 @@ enum RecordingType: Int, CaseIterable {
             return "surprise"
         case .contempt:
             return "contempt"
-        default:
-            return "None"
         }
     }
 }

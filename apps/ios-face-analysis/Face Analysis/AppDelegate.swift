@@ -16,21 +16,22 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         
         // Override point for customization after application launch.
-        self.window = UIWindow(frame: UIScreen.main.bounds)
-        if(UserDefaults.standard.bool(forKey: "notFirstInApp") == false){
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        self.window = window
+        if UserDefaults.standard.bool(forKey: "notFirstInApp") == false {
             UserDefaults.standard.set(true, forKey: "notFirstInApp")
             //Here you can show a view that you have to launch at first launch
             let mainViewController = MMTHomeViewController(first: true)
             let mainNavigationController = MMTNavigationController(rootViewController: mainViewController)
-            self.window!.rootViewController = mainNavigationController
-            self.window!.makeKeyAndVisible()
+            window.rootViewController = mainNavigationController
+            window.makeKeyAndVisible()
             return true
-        }else{
+        } else {
             //Here you can show a view that you have to launch after first launch
             let mainViewController = MMTHomeViewController(first: false)
             let mainNavigationController = MMTNavigationController(rootViewController: mainViewController)
-            self.window!.rootViewController = mainNavigationController
-            self.window!.makeKeyAndVisible()
+            window.rootViewController = mainNavigationController
+            window.makeKeyAndVisible()
             return true
         }
     }

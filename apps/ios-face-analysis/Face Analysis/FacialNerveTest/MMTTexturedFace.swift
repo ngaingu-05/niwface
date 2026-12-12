@@ -20,12 +20,15 @@ class MMTTexturedFace: NSObject, VirtualContentController {
         // swiftlint:disable line_length
         print("WARNING: Facial Analysis -- ARKit is not supported in iOS Simulator. Connect a physical iOS device and select it as your Xcode run destination, or select Generic iOS Device as a build-only destination.")
         #else
-        let faceGeometry = ARSCNFaceGeometry(device: sceneView.device!)!
-        let material = faceGeometry.firstMaterial!
-        
+        guard let device = sceneView.device,
+              let faceGeometry = ARSCNFaceGeometry(device: device),
+              let material = faceGeometry.firstMaterial else {
+            return nil
+        }
+
         material.diffuse.contents = #imageLiteral(resourceName: "wireframeTexture") // Example texture map image.
         material.lightingModel = .physicallyBased
-        
+
         contentNode = SCNNode(geometry: faceGeometry)
         #endif
         return contentNode

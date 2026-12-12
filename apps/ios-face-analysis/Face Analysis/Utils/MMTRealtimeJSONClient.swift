@@ -6,7 +6,12 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     static let shared = MMTRealtimeJSONClient()
 
     private let queue = DispatchQueue(label: "com.digital-medicine.niwface.realtime-upload")
-    private var session: URLSession!
+    private lazy var session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
+        return URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+    }()
     private var pendingRecords: [[String: Any]] = []
     private var didLoadQueue = false
     private var isUploading = false
@@ -17,21 +22,26 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     private var webSocketReady = false
     private var probeTask: URLSessionWebSocketTask?
     private var probeCompletion: ((Result<Void, Error>) -> Void)?
+    private static let uploadedAttributeKeys: Set<String> = [
+        "uuid", "sessionId", "subjectName", "timestamp", "expression",
+        "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
+        "eyeBlinkLeft", "eyeBlinkRight", "eyeLookDownLeft", "eyeLookDownRight",
+        "eyeLookInLeft", "eyeLookInRight", "eyeLookOutLeft", "eyeLookOutRight",
+        "eyeLookUpLeft", "eyeLookUpRight", "eyeSquintLeft", "eyeSquintRight",
+        "eyeWideLeft", "eyeWideRight", "noseSneerLeft", "noseSneerRight"
+    ]
 
     private let serverURLKey = "realtimeReceiverURL"
     private static let serverPort = 8000
 
     private var queueFileURL: URL {
-        let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
         return supportDirectory.appendingPathComponent("realtime-upload-queue.jsonl")
     }
 
     private override init() {
         super.init()
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 30
-        session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
     }
 
     /// Saves the WebSocket base URL, for example ws://192.168.1.20:8000.
@@ -88,8 +98,13 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
         enqueue(recording: recording, frameTimestamp: nil, imageB64: nil)
     }
 
-    /// Queues optional synchronized camera metadata without changing legacy records.
-    func enqueue(recording: NSManagedObject, frameTimestamp: TimeInterval?, imageB64: String?) {
+    /// Queues optional synchronized camera and head-pose metadata without changing legacy records.
+    func enqueue(
+        recording: NSManagedObject,
+        frameTimestamp: TimeInterval?,
+        imageB64: String?,
+        headRotation: (x: Float, y: Float, z: Float, w: Float)? = nil
+    ) {
         let context = recording.managedObjectContext
         let copy = { [weak self] in
             guard let strongSelf = self else { return }
@@ -97,6 +112,7 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
             let dateFormatter = ISO8601DateFormatter()
 
             for key in recording.entity.attributesByName.keys {
+                guard Self.uploadedAttributeKeys.contains(key) else { continue }
                 guard let value = recording.value(forKey: key) else {
                     values[key] = NSNull()
                     continue
@@ -114,16 +130,22 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
                 }
             }
             var payload = values
-            if let frameTimestamp {
+            if let frameTimestamp = frameTimestamp {
                 payload["frame_timestamp"] = frameTimestamp
             }
-            if let imageB64 {
+            if let imageB64 = imageB64 {
                 payload["image_b64"] = imageB64
+            }
+            if let headRotation = headRotation {
+                payload["head_rotation_x"] = headRotation.x
+                payload["head_rotation_y"] = headRotation.y
+                payload["head_rotation_z"] = headRotation.z
+                payload["head_rotation_w"] = headRotation.w
             }
             strongSelf.enqueue(payload)
         }
 
-        if let context {
+        if let context = context {
             context.perform(copy)
         } else {
             copy()
@@ -149,11 +171,14 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func flushNextRecord() {
-        guard !isUploading,
-              !pendingRecords.isEmpty,
-              let baseURL = URL(string: configuredServerURL),
-              let rawSessionID = pendingRecords[0]["sessionId"] as? String,
+        guard !isUploading, !pendingRecords.isEmpty else { return }
+
+        guard let rawSessionID = pendingRecords[0]["sessionId"] as? String,
               let sessionID = Self.validSessionID(rawSessionID) else {
+            discardHeadRecord(reason: "missing or invalid sessionId")
+            return
+        }
+        guard let baseURL = URL(string: configuredServerURL) else {
             return
         }
 
@@ -174,10 +199,13 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
             return
         }
 
-        guard webSocketReady, let task = webSocketTask,
-              JSONSerialization.isValidJSONObject(pendingRecords[0]),
+        guard webSocketReady, let task = webSocketTask else {
+            return
+        }
+        guard JSONSerialization.isValidJSONObject(pendingRecords[0]),
               let data = try? JSONSerialization.data(withJSONObject: pendingRecords[0]),
               let message = String(data: data, encoding: .utf8) else {
+            discardHeadRecord(reason: "invalid JSON payload")
             return
         }
 
@@ -208,6 +236,14 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
                 }
             }
         }
+    }
+
+    private func discardHeadRecord(reason: String) {
+        guard !pendingRecords.isEmpty else { return }
+        print("Discarding invalid queued recording (\(reason))")
+        pendingRecords.removeFirst()
+        persistQueueAtomically()
+        scheduleFlush(after: 0)
     }
 
     private func isSuccessAcknowledgement(_ message: URLSessionWebSocketTask.Message, expectedID: String) -> Bool {
