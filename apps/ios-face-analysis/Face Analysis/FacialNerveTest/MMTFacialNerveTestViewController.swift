@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import AVFoundation
 import ARKit
 import UIKit
 import CoreData
