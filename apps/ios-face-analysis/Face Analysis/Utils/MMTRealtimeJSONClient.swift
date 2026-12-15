@@ -28,7 +28,6 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     private var previewSendInFlight = false
     private var pendingPreviewMessage: String?
     private var sendingPreviewMessage: String?
-    private var sendingPreviewMessage: String?
     private static let previewFeatureKeys = [
         "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
         "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
