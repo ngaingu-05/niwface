@@ -11,7 +11,7 @@ from app.config import PanelConfig
 from app.schemas import PredictRequest
 from app.security import check_host, require_token, security_headers
 from app.services.model_runner import ModelRunner
-from app.services.live_receiver import LiveReceiverClient
+from app.services.live_receiver import LiveReceiverClient, LiveReceiverUnavailable
 from app.api import health, model, sessions, predict
 
 
@@ -65,7 +65,7 @@ def create_app(config: PanelConfig, token: str, runner=None) -> FastAPI:
     async def get_live_status():
         try:
             return app.state.live_receiver.status()
-        except Exception:
+        except LiveReceiverUnavailable:
             return {"state": "disconnected", "calibration_frames": 0, "calibration_target": 180, "window_frames": 0, "connected_clients": 0, "received_frames": 0, "raw_label": None, "smoothed_label": None, "label_counts": {}, "last_update": None}
 
     @app.post("/api/live/calibrate")

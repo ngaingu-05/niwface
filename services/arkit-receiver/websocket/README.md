@@ -1,6 +1,11 @@
 # niwface WebSocket receiver
 
-The iOS app streams each Core Data recording as one JSON WebSocket message. The server acknowledges each saved record with `{"success": true, "uuid": "..."}`. If an acknowledgement is lost, the app retries and the receiver uses the record UUID to avoid writing a duplicate JSONL line. The app's **Save & Test** action sends a `ping` message and expects a `pong` response without writing a sample.
+The receiver accepts two WebSocket routes:
+
+- `/ws/arkit/<session-id>` for recorded sessions. These messages are persisted to `data/arkit-sessions/raw/` and acknowledged with the record UUID.
+- `/ws/arkit/live-preview` for preview mode. These packets are processed only in memory and are never written to JSONL. Start calibration from the Control Panel before sending preview frames.
+
+The receiver also exposes `GET /live/status` and `POST /live/calibrate` for the local Control Panel. Live inference uses 180 calibration frames, a 60-frame window, stride 15, the configured 21 upper-face features, ONNX Runtime CPU inference, and majority smoothing window 5.
 
 ## Run on Ubuntu
 

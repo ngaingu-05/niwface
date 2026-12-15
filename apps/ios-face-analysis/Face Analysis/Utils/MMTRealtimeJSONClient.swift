@@ -27,6 +27,8 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     private var previewWebSocketReady = false
     private var previewSendInFlight = false
     private var pendingPreviewMessage: String?
+    private var sendingPreviewMessage: String?
+    private var sendingPreviewMessage: String?
     private static let previewFeatureKeys = [
         "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
         "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
@@ -142,18 +144,23 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
             self.previewWebSocketReady = false
             self.previewSendInFlight = false
             self.pendingPreviewMessage = nil
+            self.sendingPreviewMessage = nil
         }
     }
 
     private func flushPreviewIfPossible() {
         guard previewWebSocketReady, !previewSendInFlight, let task = previewWebSocketTask, let text = pendingPreviewMessage else { return }
         pendingPreviewMessage = nil
+        sendingPreviewMessage = text
         previewSendInFlight = true
         task.send(.string(text)) { error in
             self.queue.async {
                 self.previewSendInFlight = false
+                self.sendingPreviewMessage = nil
                 if error != nil {
                     self.previewWebSocketReady = false
+                    self.previewWebSocketTask?.cancel(with: .goingAway, reason: nil)
+                    self.previewWebSocketTask = nil
                 }
                 self.flushPreviewIfPossible()
             }

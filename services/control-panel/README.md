@@ -8,7 +8,7 @@ Run the local panel with:
 
 Open `http://127.0.0.1:8080`. The one-time bearer token is printed only in the terminal.
 
-The panel is a read-only inference prototype. It never starts the receiver, connects to port 8000, writes predictions, or modifies ARKit data. It reads clean sessions, applies the recorded preprocessing contract, and runs the existing ONNX model.
+The panel can monitor receiver live inference without starting it. Run the receiver separately, then unlock the panel and use **Start/Reset 3s Neutral Calibration** in the Live inference section. The panel polls the receiver's in-memory `/live/status` endpoint and shows calibration progress, raw/smoothed labels, and rolling counts.
 
 Every prediction displays these warnings:
 
