@@ -1,0 +1,34 @@
+server:
+  host: 127.0.0.1
+  port: 8080
+
+pipeline_config: configs/arkit_pipeline.yaml
+
+allowed_roots:
+  raw: data/arkit-sessions/raw
+  clean: data/arkit-sessions/clean
+  models: artifacts/models/arkit
+  runtime: artifacts/logs/control-panel
+
+model:
+  onnx: artifacts/models/arkit/onnx/upper_face_temporal_attn.onnx
+  schema: data/arkit-sessions/processed/feature_schema.json
+  normalization: data/arkit-sessions/processed/normalization.json
+
+excluded_fields:
+  - image_b64
+  - subjectName
+  - sessionId
+  - uuid
+
+limits:
+  body_bytes: 4096
+  max_windows: 5000
+
+inference:
+  vote_window: 5
+
+# Receiver reference only; v1 panel never starts or connects to it.
+receiver:
+  asgi_import: app.main:app
+  working_directory: services/arkit-receiver/websocket

@@ -1,0 +1,12 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #111827; color: #f9fafb; }
+body { margin: 0; padding: 2rem; background: #111827; }
+main { max-width: 1000px; margin: auto; }
+.card { background: #1f2937; border: 1px solid #374151; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+.warning { border-color: #f59e0b; }
+label { display: block; margin-top: .75rem; }
+input, select, button { font: inherit; padding: .55rem; margin: .35rem .35rem .35rem 0; }
+button { cursor: pointer; }
+pre { white-space: pre-wrap; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #374151; }
+[hidden] { display: none !important; }

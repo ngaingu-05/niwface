@@ -279,6 +279,7 @@ class MMTFacialNerveTestViewController: UIViewController, ARSessionDelegate, Ren
         recorder?.rest()
         
         sceneView.session.pause()
+        MMTRealtimeJSONClient.shared.stopLivePreview()
     }
     
     // MARK: UI-Elements
@@ -584,8 +585,61 @@ extension MMTFacialNerveTestViewController: ARSCNViewDelegate {
                 headRotation: headPose
             )
         } else {
-            print("***")
             contentNode.isHidden = false
+            var preview: [String: Float] = [:]
+            preview["browDownLeft"] = blendShapeValue(.browDownLeft, in: faceAnchor)
+            preview["browDownRight"] = blendShapeValue(.browDownRight, in: faceAnchor)
+            preview["browInnerUp"] = blendShapeValue(.browInnerUp, in: faceAnchor)
+            preview["browOuterUpLeft"] = blendShapeValue(.browOuterUpLeft, in: faceAnchor)
+            preview["browOuterUpRight"] = blendShapeValue(.browOuterUpRight, in: faceAnchor)
+            preview["cheekPuff"] = blendShapeValue(.cheekPuff, in: faceAnchor)
+            preview["cheekSquintLeft"] = blendShapeValue(.cheekSquintLeft, in: faceAnchor)
+            preview["cheekSquintRight"] = blendShapeValue(.cheekSquintRight, in: faceAnchor)
+            preview["eyeBlinkLeft"] = blendShapeValue(.eyeBlinkLeft, in: faceAnchor)
+            preview["eyeBlinkRight"] = blendShapeValue(.eyeBlinkRight, in: faceAnchor)
+            preview["eyeLookDownLeft"] = blendShapeValue(.eyeLookDownLeft, in: faceAnchor)
+            preview["eyeLookDownRight"] = blendShapeValue(.eyeLookDownRight, in: faceAnchor)
+            preview["eyeLookInLeft"] = blendShapeValue(.eyeLookInLeft, in: faceAnchor)
+            preview["eyeLookInRight"] = blendShapeValue(.eyeLookInRight, in: faceAnchor)
+            preview["eyeLookOutLeft"] = blendShapeValue(.eyeLookOutLeft, in: faceAnchor)
+            preview["eyeLookOutRight"] = blendShapeValue(.eyeLookOutRight, in: faceAnchor)
+            preview["eyeLookUpLeft"] = blendShapeValue(.eyeLookUpLeft, in: faceAnchor)
+            preview["eyeLookUpRight"] = blendShapeValue(.eyeLookUpRight, in: faceAnchor)
+            preview["eyeSquintLeft"] = blendShapeValue(.eyeSquintLeft, in: faceAnchor)
+            preview["eyeSquintRight"] = blendShapeValue(.eyeSquintRight, in: faceAnchor)
+            preview["eyeWideLeft"] = blendShapeValue(.eyeWideLeft, in: faceAnchor)
+            preview["eyeWideRight"] = blendShapeValue(.eyeWideRight, in: faceAnchor)
+            preview["jawForward"] = blendShapeValue(.jawForward, in: faceAnchor)
+            preview["jawLeft"] = blendShapeValue(.jawLeft, in: faceAnchor)
+            preview["jawOpen"] = blendShapeValue(.jawOpen, in: faceAnchor)
+            preview["jawRight"] = blendShapeValue(.jawRight, in: faceAnchor)
+            preview["mouthClose"] = blendShapeValue(.mouthClose, in: faceAnchor)
+            preview["mouthDimpleLeft"] = 0
+            preview["mouthDimpleRight"] = 0
+            preview["mouthFrownLeft"] = 0
+            preview["mouthFrownRight"] = 0
+            preview["mouthFunnel"] = blendShapeValue(.mouthFunnel, in: faceAnchor)
+            preview["mouthLeft"] = blendShapeValue(.mouthLeft, in: faceAnchor)
+            preview["mouthLowerDownLeft"] = blendShapeValue(.mouthLowerDownLeft, in: faceAnchor)
+            preview["mouthLowerDownRight"] = blendShapeValue(.mouthLowerDownRight, in: faceAnchor)
+            preview["mouthPressLeft"] = 0
+            preview["mouthPressRight"] = 0
+            preview["mouthPucker"] = blendShapeValue(.mouthPucker, in: faceAnchor)
+            preview["mouthRight"] = blendShapeValue(.mouthRight, in: faceAnchor)
+            preview["mouthRollLower"] = blendShapeValue(.mouthRollLower, in: faceAnchor)
+            preview["mouthRollUpper"] = blendShapeValue(.mouthRollUpper, in: faceAnchor)
+            preview["mouthShrugLower"] = blendShapeValue(.mouthShrugLower, in: faceAnchor)
+            preview["mouthShrugUpper"] = blendShapeValue(.mouthShrugUpper, in: faceAnchor)
+            preview["mouthSmileLeft"] = 0
+            preview["mouthSmileRight"] = 0
+            preview["mouthStretchLeft"] = blendShapeValue(.mouthStretchLeft, in: faceAnchor)
+            preview["mouthStretchRight"] = blendShapeValue(.mouthStretchRight, in: faceAnchor)
+            preview["mouthUpperUpLeft"] = 0
+            preview["mouthUpperUpRight"] = 0
+            preview["noseSneerLeft"] = blendShapeValue(.noseSneerLeft, in: faceAnchor)
+            preview["noseSneerRight"] = blendShapeValue(.noseSneerRight, in: faceAnchor)
+            preview["tongueOut"] = blendShapeValue(.tongueOut, in: faceAnchor)
+            MMTRealtimeJSONClient.shared.sendLivePreview(frameTimestamp: CACurrentMediaTime(), blendShapes: preview)
         }
         
         contentController.renderer(renderer, didUpdate: contentNode, for: anchor)

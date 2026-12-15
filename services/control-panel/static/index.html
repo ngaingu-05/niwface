@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ARKit Inference Panel</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>ARKit Inference Panel</h1>
+    <section id="token-view" aria-labelledby="token-title">
+      <h2 id="token-title">Enter panel token</h2>
+      <label for="token-input">Token</label>
+      <input id="token-input" type="password" autocomplete="off">
+      <button id="token-submit" type="button">Unlock</button>
+      <p id="token-message" role="status"></p>
+    </section>
+    <section id="panel-view" hidden>
+      <div class="card warning"><strong>Warning</strong><p>The model was trained on one participant. Results for other people are not validated.</p><p>Research prototype. Not for diagnosis.</p></div>
+      <div class="card"><h2>Model</h2><pre id="model-info"></pre></div>
+      <div class="card controls">
+        <h2>Live inference</h2>
+        <p id="live-connection">Receiver: disconnected</p>
+        <button id="live-calibrate" type="button">Start/Reset 3s Neutral Calibration</button>
+        <p id="live-progress">Calibration: 0 / 180</p>
+        <p id="live-labels">Raw: — | Smoothed: —</p>
+        <p id="live-counts">Rolling counts: —</p>
+      </div>
+      <div class="card controls">
+        <label for="target-session">Target session</label><select id="target-session"></select>
+        <label for="neutral-session">Neutral session</label><select id="neutral-session"></select>
+        <button id="run-predict" type="button">Run prediction</button>
+        <button id="lock" type="button">Lock</button>
+      </div>
+      <p id="message" role="status"></p>
+      <div id="results" class="card" hidden><h2>Results</h2><p id="baseline"></p><p id="counts"></p><table><thead><tr><th>Window</th><th>Raw</th><th>Smoothed</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+    </section>
+  </main>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

@@ -22,6 +22,26 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
     private var webSocketReady = false
     private var probeTask: URLSessionWebSocketTask?
     private var probeCompletion: ((Result<Void, Error>) -> Void)?
+    private var previewWebSocketTask: URLSessionWebSocketTask?
+    private var previewWebSocketBaseURL: URL?
+    private var previewWebSocketReady = false
+    private var previewSendInFlight = false
+    private var pendingPreviewMessage: String?
+    private static let previewFeatureKeys = [
+        "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
+        "cheekPuff", "cheekSquintLeft", "cheekSquintRight",
+        "eyeBlinkLeft", "eyeBlinkRight", "eyeLookDownLeft", "eyeLookDownRight", "eyeLookInLeft",
+        "eyeLookInRight", "eyeLookOutLeft", "eyeLookOutRight", "eyeLookUpLeft", "eyeLookUpRight",
+        "eyeSquintLeft", "eyeSquintRight", "eyeWideLeft", "eyeWideRight",
+        "jawForward", "jawLeft", "jawOpen", "jawRight",
+        "mouthClose", "mouthDimpleLeft", "mouthDimpleRight", "mouthFrownLeft", "mouthFrownRight",
+        "mouthFunnel", "mouthLeft", "mouthLowerDownLeft", "mouthLowerDownRight", "mouthPressLeft",
+        "mouthPressRight", "mouthPucker", "mouthRight", "mouthRollLower", "mouthRollUpper",
+        "mouthShrugLower", "mouthShrugUpper", "mouthSmileLeft", "mouthSmileRight", "mouthStretchLeft",
+        "mouthStretchRight", "mouthUpperUpLeft", "mouthUpperUpRight",
+        "noseSneerLeft", "noseSneerRight", "tongueOut"
+    ]
+
     private static let uploadedAttributeKeys: Set<String> = [
         "uuid", "sessionId", "subjectName", "timestamp", "expression",
         "browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight",
@@ -93,7 +113,53 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
         UserDefaults.standard.string(forKey: serverURLKey) ?? ""
     }
 
-    /// Reads the managed object on its Core Data queue, then stores an immutable JSON-safe copy.
+    func sendLivePreview(frameTimestamp: TimeInterval, blendShapes: [String: Float]) {
+        guard let baseURL = URL(string: configuredServerURL) else { return }
+        let filteredBlendShapes = Dictionary(uniqueKeysWithValues: Self.previewFeatureKeys.compactMap { key in
+            blendShapes[key].map { (key, $0) }
+        })
+        let message: [String: Any] = ["type": "live_preview", "frame_timestamp": frameTimestamp, "blendShapes": filteredBlendShapes]
+        guard JSONSerialization.isValidJSONObject(message), let data = try? JSONSerialization.data(withJSONObject: message), let text = String(data: data, encoding: .utf8) else { return }
+        queue.async {
+            self.pendingPreviewMessage = text
+            if self.previewWebSocketTask == nil || self.previewWebSocketBaseURL != baseURL {
+                self.previewWebSocketTask?.cancel(with: .goingAway, reason: nil)
+                self.previewWebSocketTask = self.session.webSocketTask(with: Self.previewWebSocketURL(baseURL: baseURL))
+                self.previewWebSocketBaseURL = baseURL
+                self.previewWebSocketReady = false
+                self.previewWebSocketTask?.resume()
+                return
+            }
+            self.flushPreviewIfPossible()
+        }
+    }
+
+    func stopLivePreview() {
+        queue.async {
+            self.previewWebSocketTask?.cancel(with: .goingAway, reason: nil)
+            self.previewWebSocketTask = nil
+            self.previewWebSocketBaseURL = nil
+            self.previewWebSocketReady = false
+            self.previewSendInFlight = false
+            self.pendingPreviewMessage = nil
+        }
+    }
+
+    private func flushPreviewIfPossible() {
+        guard previewWebSocketReady, !previewSendInFlight, let task = previewWebSocketTask, let text = pendingPreviewMessage else { return }
+        pendingPreviewMessage = nil
+        previewSendInFlight = true
+        task.send(.string(text)) { error in
+            self.queue.async {
+                self.previewSendInFlight = false
+                if error != nil {
+                    self.previewWebSocketReady = false
+                }
+                self.flushPreviewIfPossible()
+            }
+        }
+    }
+
     func enqueue(recording: NSManagedObject) {
         enqueue(recording: recording, frameTimestamp: nil, imageB64: nil)
     }
@@ -301,6 +367,11 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
                     webSocketTask: URLSessionWebSocketTask,
                     didOpenWithProtocol proto: String?) {
         queue.async {
+            if self.previewWebSocketTask === webSocketTask {
+                self.previewWebSocketReady = true
+                self.flushPreviewIfPossible()
+                return
+            }
             if self.probeTask === webSocketTask {
                 webSocketTask.send(.string("{\"type\":\"ping\"}")) { error in
                     if let error = error {
@@ -335,6 +406,12 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
                     didCloseWith closeCode: URLSessionWebSocketTask.CloseCode,
                     reason: Data?) {
         queue.async {
+            if self.previewWebSocketTask === webSocketTask {
+                self.previewWebSocketReady = false
+                self.previewWebSocketTask = nil
+                self.previewSendInFlight = false
+                return
+            }
             if self.probeTask === webSocketTask {
                 self.finishProbe(.failure(ConfigurationError.connectionClosed))
                 return
@@ -373,6 +450,12 @@ final class MMTRealtimeJSONClient: NSObject, URLSessionWebSocketDelegate {
         }
         guard let baseURL = components.url else { throw ConfigurationError.invalidURL }
         return baseURL
+    }
+
+    private static func previewWebSocketURL(baseURL: URL) -> URL {
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
+        components.path = "/ws/arkit/live-preview"
+        return components.url!
     }
 
     private static func webSocketURL(baseURL: URL, sessionID: String) -> URL? {
